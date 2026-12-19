@@ -1,0 +1,25 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+package(default_visibility = ["//visibility:private"])
+
+exports_files([
+    "LICENSE",
+    "README.md",
+    "SECURITY.md",
+])
+
+cc_library(
+    name = "paymos_webhook",
+    srcs = ["src/paymos.cc"],
+    hdrs = ["include/paymos/paymos.h"],
+    includes = ["include"],
+    visibility = ["//visibility:public"],
+)
+
+cc_test(
+    name = "paymos_webhook_test",
+    size = "small",
+    srcs = ["tests/paymos_test.cc"],
+    data = ["tests/fixtures/contract.json"],
+    deps = [":paymos_webhook"],
+)

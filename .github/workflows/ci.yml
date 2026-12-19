@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  bazel-linux:
+    name: Bazel Linux (${{ matrix.compiler }} / ${{ matrix.std }} ${{ matrix.extra_label }})
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: g++
+            cc: gcc
+            std: c++17
+            extra_flags: ""
+            extra_label: ""
+          - compiler: g++
+            cc: gcc
+            std: c++20
+            extra_flags: ""
+            extra_label: ""
+          - compiler: clang++
+            cc: clang
+            std: c++17
+            extra_flags: ""
+            extra_label: ""
+          - compiler: clang++
+            cc: clang
+            std: c++20
+            extra_flags: ""
+            extra_label: ""
+          - compiler: clang++
+            cc: clang
+            std: c++17
+            extra_flags: "--config=asan"
+            extra_label: "ASan+UBSan"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Bazelisk and compilers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ clang curl
+          sudo curl -fsSL -o /usr/local/bin/bazel \
+            https://github.com/bazelbuild/bazelisk/releases/download/v1.25.0/bazelisk-linux-amd64
+          sudo chmod +x /usr/local/bin/bazel
+
+      - name: Test root module (paymos_webhook)
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.compiler }}
+          USE_BAZEL_VERSION: "7.x"
+        run: |
+          bazel version
+          bazel test --cxxopt=-std=${{ matrix.std }} ${{ matrix.extra_flags }} //...
+
+      - name: Test BCR consumer module (examples/bcr_smoke)
+        working-directory: examples/bcr_smoke
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.compiler }}
+          USE_BAZEL_VERSION: "7.x"
+        run: |
+          bazel test --cxxopt=-std=${{ matrix.std }} ${{ matrix.extra_flags }} //...
+
+  bazel-8-and-no-exceptions:
+    name: Bazel 8 Linux + -fno-exceptions -fno-rtti
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Bazelisk
+        run: |
+          sudo curl -fsSL -o /usr/local/bin/bazel \
+            https://github.com/bazelbuild/bazelisk/releases/download/v1.25.0/bazelisk-linux-amd64
+          sudo chmod +x /usr/local/bin/bazel
+
+      - name: Run Bazel 8 tests with -fno-exceptions -fno-rtti
+        env:
+          USE_BAZEL_VERSION: "8.x"
+        run: |
+          bazel version
+          bazel test --cxxopt=-fno-exceptions --cxxopt=-fno-rtti //...
+          (cd examples/bcr_smoke && bazel test --cxxopt=-fno-exceptions --cxxopt=-fno-rtti //...)
+
+  bazel-macos:
+    name: Bazel macOS (Apple Clang C++17 & C++20)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Bazel tests on macOS
+        env:
+          USE_BAZEL_VERSION: "7.x"
+        run: |
+          bazel version
+          bazel test --cxxopt=-std=c++17 //...
+          bazel test --cxxopt=-std=c++20 //...
+          (cd examples/bcr_smoke && bazel test --cxxopt=-std=c++17 //...)
+
+  bazel-windows:
+    name: Bazel Windows (MSVC /W4 /WX C++17 & C++20)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Bazel tests on Windows MSVC
+        shell: pwsh
+        env:
+          USE_BAZEL_VERSION: "7.x"
+        run: |
+          bazel version
+          bazel test --cxxopt=/std:c++17 --cxxopt=/utf-8 //...
+          bazel test --cxxopt=/std:c++20 --cxxopt=/utf-8 //...
+          Push-Location examples/bcr_smoke
+          try {
+            bazel test --cxxopt=/std:c++17 --cxxopt=/utf-8 //...
+          } finally {
+            Pop-Location
+          }

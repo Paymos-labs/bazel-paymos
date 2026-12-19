@@ -1,0 +1,12 @@
+/bazel-*
+MODULE.bazel.lock
+.DS_Store
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+*.out
+build/
